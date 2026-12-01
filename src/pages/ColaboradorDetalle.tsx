@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  Pencil, Plus, Printer, Trash2, Upload, UserMinus, Info, FolderOpen, FileText, FileSignature, CalendarDays, AlertTriangle, Coins, History,
+  FileArchive, Pencil, Plus, Printer, Trash2, Upload, UserMinus, Info, FolderOpen, FileText, FileSignature, CalendarDays, AlertTriangle, Coins, History,
   Stamp, UserRound, CalendarRange, IdCard, ShieldCheck, Mail, MapPin, Phone, Briefcase, Network, DollarSign, Landmark, CreditCard, Clock, Users, Wallet, LogOut,
 } from 'lucide-react'
 import { useStore } from '../store/Store'
@@ -9,9 +9,10 @@ import { Avatar, Badge, DatoFila, Empty, Seccion, Table, Tabs, confirmar } from 
 import { ColaboradorForm } from '../components/ColaboradorForm'
 import { ExpedienteColaborador, ListaDocumentos, SubirDocumento, porcentajeExpediente } from '../components/Documentos'
 import { ContratoForm, imprimirContrato } from '../components/Contratos'
-import { VacacionForm, saldoVacaciones } from '../components/Vacaciones'
+import { KardexVacaciones, VacacionForm } from '../components/Vacaciones'
 import { IncidenciaForm, cantidadTexto } from '../components/Incidencias'
 import { ConstanciaForm } from '../components/Constancias'
+import { SubirExpediente } from '../components/ExpedienteZip'
 import { detalleConstancia, reimprimir } from './Constancias'
 import { imprimirRecibos } from './Nomina'
 import PrestamosPanel from './Prestamos'
@@ -24,7 +25,7 @@ export default function ColaboradorDetalle() {
   const [sp, setSp] = useSearchParams()
   const nav = useNavigate()
   const { db, guardarItem, eliminarItem } = useStore()
-  const [modal, setModal] = useState<null | 'editar' | 'doc' | 'contrato' | 'vac' | 'inc' | 'constancia'>(null)
+  const [modal, setModal] = useState<null | 'editar' | 'doc' | 'zip' | 'contrato' | 'vac' | 'inc' | 'constancia'>(null)
   const c = db.colaboradores.find((x) => x.id === id)
   if (!c) return <Empty title="Colaborador no encontrado" action={<Link to="/colaboradores" className="btn-primary">Volver</Link>} />
 
@@ -36,7 +37,6 @@ export default function ColaboradorDetalle() {
   const incs = db.incidencias.filter((i) => i.colaboradorId === c.id)
   const recibos = db.nominas.flatMap((n) => n.recibos.filter((r) => r.colaboradorId === c.id).map((r) => ({ n, r })))
   const eventos = db.eventos.filter((e) => e.colaboradorId === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha))
-  const saldo = saldoVacaciones(c, db.vacaciones)
 
   const darDeBaja = () => {
     const motivo = window.prompt('Motivo de la baja (ej. Renuncia voluntaria):', 'Renuncia voluntaria')
@@ -151,7 +151,7 @@ export default function ColaboradorDetalle() {
         {tab === 'expediente' && <ExpedienteColaborador c={c} />}
 
         {tab === 'documentos' && (
-          <Seccion titulo="Documentos" icon={FileText} acciones={btnSeccion('Agregar', () => setModal('doc'), Upload)}>
+          <Seccion titulo="Documentos" icon={FileText} acciones={<div className="flex gap-2"><button className="btn border border-white/60 py-1.5 text-sm text-white hover:bg-white/10" onClick={() => setModal('zip')}><FileArchive size={16} /> Subir ZIP</button>{btnSeccion('Agregar', () => setModal('doc'), Upload)}</div>}>
             <ListaDocumentos docs={docs} onAgregar={() => setModal('doc')} />
           </Seccion>
         )}
@@ -189,25 +189,7 @@ export default function ColaboradorDetalle() {
           </Seccion>
         )}
 
-        {tab === 'vacaciones' && (
-          <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {[['Años cumplidos', saldo.anios], ['Días que corresponden', saldo.dias], ['Días tomados', saldo.usados], ['Días disponibles', saldo.disponibles]].map(([l, v]) => (
-                <div key={l} className="card border-b-4 border-b-accent-500 p-4"><div className="text-3xl font-extrabold text-primary-700">{v}</div><div className="text-sm text-slate-600">{l}</div></div>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">Periodo vigente: {fmtFecha(saldo.inicio)} – {fmtFecha(saldo.fin)} (según Ley Federal del Trabajo, reforma 2023).</p>
-            <Seccion titulo="Solicitudes de vacaciones" icon={CalendarDays} acciones={btnSeccion('Nueva solicitud', () => setModal('vac'))}>
-              {vacs.length === 0 ? <Empty title="Sin solicitudes de vacaciones" /> : (
-                <Table head={<><th className="th">Periodo</th><th className="th">Días</th><th className="th">Solicitada</th><th className="th">Estatus</th></>}>
-                  {vacs.sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio)).map((v) => (
-                    <tr key={v.id}><td className="td">{fmtFecha(v.fechaInicio)} – {fmtFecha(v.fechaFin)}</td><td className="td">{v.dias}</td><td className="td text-slate-600">{fmtFecha(v.fechaSolicitud)}</td><td className="td"><Badge>{v.estatus}</Badge></td></tr>
-                  ))}
-                </Table>
-              )}
-            </Seccion>
-          </>
-        )}
+        {tab === 'vacaciones' && <KardexVacaciones c={c} onNueva={() => setModal('vac')} />}
 
         {tab === 'incidencias' && (
           <Seccion titulo="Incidencias" icon={AlertTriangle} acciones={btnSeccion('Registrar', () => setModal('inc'))}>
@@ -264,6 +246,7 @@ export default function ColaboradorDetalle() {
 
       {modal === 'editar' && <ColaboradorForm open inicial={c} onClose={() => setModal(null)} />}
       {modal === 'doc' && <SubirDocumento open colaboradorId={c.id} onClose={() => setModal(null)} />}
+      {modal === 'zip' && <SubirExpediente colaboradorId={c.id} onClose={() => setModal(null)} />}
       {modal === 'contrato' && <ContratoForm open colaboradorId={c.id} onClose={() => setModal(null)} />}
       {modal === 'vac' && <VacacionForm open colaboradorId={c.id} onClose={() => setModal(null)} />}
       {modal === 'inc' && <IncidenciaForm open colaboradorId={c.id} onClose={() => setModal(null)} />}

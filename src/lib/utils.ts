@@ -81,12 +81,30 @@ export function periodoVacacional(fechaIngreso: string) {
 }
 
 /** Cuenta días hábiles (lunes a sábado, excluye domingo). */
+/** N-ésimo lunes de un mes (mes 0-11). */
+function lunes(anio: number, mes: number, n: number) {
+  const d = new Date(anio, mes, 1)
+  const primero = 1 + ((8 - d.getDay()) % 7)
+  return toISO(new Date(anio, mes, primero + (n - 1) * 7))
+}
+
+/** Días de descanso obligatorio (LFT art. 74). No incluye el 1 de octubre sexenal ni la jornada electoral. */
+export function diasFestivos(anio: number) {
+  const z = (m: number, d: number) => `${anio}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  const lista = [z(1, 1), lunes(anio, 1, 1), lunes(anio, 2, 3), z(5, 1), z(9, 16), lunes(anio, 10, 3), z(12, 25)]
+  if ((anio - 2024) % 6 === 0) lista.push(z(10, 1)) // transmisión del Poder Ejecutivo Federal
+  return new Set(lista)
+}
+export const esFestivo = (fecha: string) => diasFestivos(Number(fecha.slice(0, 4))).has(fecha)
+
+/** Cuenta días hábiles (lunes a viernes; sábado opcional), sin contar días de descanso obligatorio. */
 export function diasHabiles(inicio: string, fin: string, incluirSabado = false) {
   let n = 0
   for (let d = parseISO(inicio); d <= parseISO(fin); d.setDate(d.getDate() + 1)) {
     const w = d.getDay()
     if (w === 0) continue
     if (w === 6 && !incluirSabado) continue
+    if (esFestivo(toISO(d))) continue
     n++
   }
   return n
