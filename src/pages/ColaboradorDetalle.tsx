@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  Pencil, Plus, Printer, Trash2, Upload, UserMinus, Info, FolderOpen, FileText, FileSignature, CalendarDays, AlertTriangle, Coins, History,
+  FileArchive, Pencil, Plus, Printer, Trash2, Upload, UserMinus, Info, FolderOpen, FileText, FileSignature, CalendarDays, AlertTriangle, Coins, History,
   Stamp, UserRound, CalendarRange, IdCard, ShieldCheck, Mail, MapPin, Phone, Briefcase, Network, DollarSign, Landmark, CreditCard, Clock, Users, Wallet, LogOut,
 } from 'lucide-react'
 import { useStore } from '../store/Store'
@@ -12,6 +12,7 @@ import { ContratoForm, imprimirContrato } from '../components/Contratos'
 import { VacacionForm, saldoVacaciones } from '../components/Vacaciones'
 import { IncidenciaForm, cantidadTexto } from '../components/Incidencias'
 import { ConstanciaForm } from '../components/Constancias'
+import { SubirExpediente } from '../components/ExpedienteZip'
 import { detalleConstancia, reimprimir } from './Constancias'
 import { imprimirRecibos } from './Nomina'
 import PrestamosPanel from './Prestamos'
@@ -24,7 +25,7 @@ export default function ColaboradorDetalle() {
   const [sp, setSp] = useSearchParams()
   const nav = useNavigate()
   const { db, guardarItem, eliminarItem } = useStore()
-  const [modal, setModal] = useState<null | 'editar' | 'doc' | 'contrato' | 'vac' | 'inc' | 'constancia'>(null)
+  const [modal, setModal] = useState<null | 'editar' | 'doc' | 'zip' | 'contrato' | 'vac' | 'inc' | 'constancia'>(null)
   const c = db.colaboradores.find((x) => x.id === id)
   if (!c) return <Empty title="Colaborador no encontrado" action={<Link to="/colaboradores" className="btn-primary">Volver</Link>} />
 
@@ -151,7 +152,7 @@ export default function ColaboradorDetalle() {
         {tab === 'expediente' && <ExpedienteColaborador c={c} />}
 
         {tab === 'documentos' && (
-          <Seccion titulo="Documentos" icon={FileText} acciones={btnSeccion('Agregar', () => setModal('doc'), Upload)}>
+          <Seccion titulo="Documentos" icon={FileText} acciones={<div className="flex gap-2"><button className="btn border border-white/60 py-1.5 text-sm text-white hover:bg-white/10" onClick={() => setModal('zip')}><FileArchive size={16} /> Subir ZIP</button>{btnSeccion('Agregar', () => setModal('doc'), Upload)}</div>}>
             <ListaDocumentos docs={docs} onAgregar={() => setModal('doc')} />
           </Seccion>
         )}
@@ -264,6 +265,7 @@ export default function ColaboradorDetalle() {
 
       {modal === 'editar' && <ColaboradorForm open inicial={c} onClose={() => setModal(null)} />}
       {modal === 'doc' && <SubirDocumento open colaboradorId={c.id} onClose={() => setModal(null)} />}
+      {modal === 'zip' && <SubirExpediente colaboradorId={c.id} onClose={() => setModal(null)} />}
       {modal === 'contrato' && <ContratoForm open colaboradorId={c.id} onClose={() => setModal(null)} />}
       {modal === 'vac' && <VacacionForm open colaboradorId={c.id} onClose={() => setModal(null)} />}
       {modal === 'inc' && <IncidenciaForm open colaboradorId={c.id} onClose={() => setModal(null)} />}

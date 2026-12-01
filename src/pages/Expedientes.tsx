@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Upload } from 'lucide-react'
+import { FileArchive, Upload } from 'lucide-react'
 import { useStore } from '../store/Store'
 import { Avatar, Badge, Empty, Input, PageHeader, Progress, Select, Table, Tabs } from '../components/ui'
-import { ListaDocumentos, SubirDocumento, porcentajeExpediente } from '../components/Documentos'
+import { ListaDocumentos, SubirDocumento, cubre, porcentajeExpediente } from '../components/Documentos'
 import { DOCUMENTOS_REQUERIDOS } from '../types'
+import { SubirExpediente } from '../components/ExpedienteZip'
 import { nombreCompleto, normalizar } from '../lib/utils'
 
 export default function Expedientes() {
@@ -13,11 +14,12 @@ export default function Expedientes() {
   const [q, setQ] = useState('')
   const [filtro, setFiltro] = useState('')
   const [subir, setSubir] = useState(false)
+  const [zip, setZip] = useState(false)
   const cols = deEmpresa('colaboradores').filter((c) => c.estatus !== 'Baja')
   const docs = deEmpresa('documentos')
 
   const filas = useMemo(() => cols
-    .map((c) => ({ c, pct: porcentajeExpediente(db.documentos, c.id), faltan: DOCUMENTOS_REQUERIDOS.filter((t) => !db.documentos.some((d) => d.colaboradorId === c.id && d.tipo === t)) }))
+    .map((c) => ({ c, pct: porcentajeExpediente(db.documentos, c.id), faltan: DOCUMENTOS_REQUERIDOS.filter((t) => !db.documentos.some((d) => d.colaboradorId === c.id && cubre(d, t))) }))
     .filter((f) => !q || normalizar(nombreCompleto(f.c)).includes(normalizar(q)))
     .filter((f) => !filtro || (filtro === 'completos' ? f.pct === 100 : f.pct < 100))
     .sort((a, b) => a.pct - b.pct), [cols, db.documentos, q, filtro])
@@ -27,7 +29,10 @@ export default function Expedientes() {
   return (
     <>
       <PageHeader title="Expedientes" subtitle={`${completos} de ${cols.length} expedientes completos · ${docs.length} documentos`}
-        actions={<button className="btn-primary" onClick={() => setSubir(true)}><Upload size={16} /> Agregar documento</button>} />
+        actions={<>
+          <button className="btn-secondary" onClick={() => setSubir(true)}><Upload size={16} /> Agregar documento</button>
+          <button className="btn-accent" onClick={() => setZip(true)}><FileArchive size={16} /> Subir expediente (ZIP)</button>
+        </>} />
       <div className="card overflow-hidden">
         <div className="px-4 pt-2"><Tabs value={tab} onChange={setTab} tabs={[{ id: 'expedientes', label: 'Por colaborador' }, { id: 'documentos', label: 'Todos los documentos', count: docs.length }]} /></div>
         {tab === 'expedientes' ? (
@@ -52,6 +57,7 @@ export default function Expedientes() {
         ) : <ListaDocumentos docs={docs} mostrarColaborador onAgregar={() => setSubir(true)} />}
       </div>
       {subir && <SubirDocumento open onClose={() => setSubir(false)} />}
+      {zip && <SubirExpediente onClose={() => setZip(false)} />}
     </>
   )
 }

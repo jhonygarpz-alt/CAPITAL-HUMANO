@@ -81,6 +81,8 @@ export interface Documento {
   archivo?: string
   /** Ruta del archivo en Supabase Storage. */
   ruta?: string
+  /** Otros documentos requeridos que vienen en el mismo archivo (ej. un PDF con INE, CURP y acta) */
+  tiposAdicionales?: string[]
   /** Fecha de vencimiento del documento (INE, licencia, certificados…) */
   vencimiento?: string
   mime?: string
