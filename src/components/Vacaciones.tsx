@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Printer } from 'lucide-react'
+import { imprimirSolicitudVacaciones } from '../lib/solicitudVacaciones'
 import { useStore } from '../store/Store'
 import type { Colaborador, Vacacion } from '../types'
 import { diasHabiles, hoy, nombreCompleto, periodoVacacional, uid } from '../lib/utils'
@@ -24,14 +26,16 @@ export function VacacionForm({ open, onClose, colaboradorId }: { open: boolean; 
     if (fin < ini) fin = ini
     setV({ ...v, fechaInicio: ini, fechaFin: fin, dias: diasHabiles(ini, fin) })
   }
+  const imprimir = useRef(false)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     guardarItem('vacaciones', v, { colaboradorId: v.colaboradorId, accion: `Solicitud de ${v.dias} día(s) de vacaciones de ${c ? nombreCompleto(c) : ''}` })
+    if (imprimir.current && c) imprimirSolicitudVacaciones(c, v, empresa, db.vacaciones)
     onClose()
   }
   return (
     <Modal open={open} onClose={onClose} title="Solicitud de vacaciones"
-      footer={<><button className="btn-secondary" onClick={onClose}>Cancelar</button><button form="form-vac" className="btn-primary" disabled={!v.colaboradorId || v.dias < 1}>Registrar solicitud</button></>}>
+      footer={<><button className="btn-secondary" onClick={onClose}>Cancelar</button><button form="form-vac" className="btn-secondary" disabled={!v.colaboradorId || v.dias < 1} onClick={() => { imprimir.current = false }}>Registrar</button><button form="form-vac" className="btn-accent" disabled={!v.colaboradorId || v.dias < 1} onClick={() => { imprimir.current = true }}><Printer size={16} /> Registrar e imprimir</button></>}>
       <form id="form-vac" onSubmit={submit} className="space-y-3">
         {!colaboradorId && <Field label="Colaborador *"><ColaboradorSelect value={v.colaboradorId} onChange={(id) => setV({ ...v, colaboradorId: id })} required /></Field>}
         {saldo && (

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Check, Download, Plus, Settings2, Trash2, X } from 'lucide-react'
+import { Check, Download, Plus, Printer, Settings2, Trash2, X } from 'lucide-react'
+import { imprimirSolicitudVacaciones } from '../lib/solicitudVacaciones'
 import { useStore } from '../store/Store'
 import { Avatar, Badge, Empty, Input, PageHeader, Select, Table, Tabs, confirmar } from '../components/ui'
 import { VacacionForm, saldoVacaciones } from '../components/Vacaciones'
@@ -9,7 +10,7 @@ import { configPrimaDe, primaAniversario, primaDeVacacion } from '../lib/prima'
 import type { EstatusSolicitud, Vacacion } from '../types'
 
 export default function Vacaciones() {
-  const { deEmpresa, db, guardarItem, eliminarItem } = useStore()
+  const { deEmpresa, db, guardarItem, eliminarItem, empresa } = useStore()
   const [sp, setSp] = useSearchParams()
   const tab = (sp.get('tab') as 'solicitudes' | 'saldos' | 'prima') || 'solicitudes'
   const setTab = (t: string) => setSp({ tab: t }, { replace: true })
@@ -47,6 +48,7 @@ export default function Vacaciones() {
                     <td className="td hidden max-w-xs truncate text-slate-500 md:table-cell">{v.comentario || '—'}</td>
                     <td className="td"><Badge>{v.estatus}</Badge></td>
                     <td className="td text-right">
+                      {c && <button className="btn-ghost" title="Imprimir solicitud" onClick={() => imprimirSolicitudVacaciones(c, v, empresa, db.vacaciones)}><Printer size={16} /></button>}
                       {v.estatus === 'Pendiente' ? <>
                         <button className="btn-ghost text-emerald-600" onClick={() => cambiar(v, 'Aprobada')}><Check size={16} /> Aprobar</button>
                         <button className="btn-ghost text-rose-600" onClick={() => cambiar(v, 'Rechazada')}><X size={16} /> Rechazar</button>

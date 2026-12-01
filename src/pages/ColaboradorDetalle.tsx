@@ -15,6 +15,7 @@ import { ConstanciaForm } from '../components/Constancias'
 import { SubirExpediente } from '../components/ExpedienteZip'
 import { detalleConstancia, reimprimir } from './Constancias'
 import { imprimirRecibos } from './Nomina'
+import { imprimirSolicitudVacaciones } from '../lib/solicitudVacaciones'
 import PrestamosPanel from './Prestamos'
 import { antiguedadTexto, estadoContrato, fmtFecha, fmtMoney, hoy, nombreCompleto } from '../lib/utils'
 
@@ -200,9 +201,9 @@ export default function ColaboradorDetalle() {
             <p className="text-xs text-slate-500">Periodo vigente: {fmtFecha(saldo.inicio)} – {fmtFecha(saldo.fin)} (según Ley Federal del Trabajo, reforma 2023).</p>
             <Seccion titulo="Solicitudes de vacaciones" icon={CalendarDays} acciones={btnSeccion('Nueva solicitud', () => setModal('vac'))}>
               {vacs.length === 0 ? <Empty title="Sin solicitudes de vacaciones" /> : (
-                <Table head={<><th className="th">Periodo</th><th className="th">Días</th><th className="th">Solicitada</th><th className="th">Estatus</th></>}>
+                <Table head={<><th className="th">Periodo</th><th className="th">Días</th><th className="th">Solicitada</th><th className="th">Estatus</th><th className="th" /></>}>
                   {vacs.sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio)).map((v) => (
-                    <tr key={v.id}><td className="td">{fmtFecha(v.fechaInicio)} – {fmtFecha(v.fechaFin)}</td><td className="td">{v.dias}</td><td className="td text-slate-600">{fmtFecha(v.fechaSolicitud)}</td><td className="td"><Badge>{v.estatus}</Badge></td></tr>
+                    <tr key={v.id}><td className="td">{fmtFecha(v.fechaInicio)} – {fmtFecha(v.fechaFin)}</td><td className="td">{v.dias}</td><td className="td text-slate-600">{fmtFecha(v.fechaSolicitud)}</td><td className="td"><Badge>{v.estatus}</Badge></td><td className="td text-right"><button className="btn-ghost" onClick={() => { const e = db.empresas.find((x) => x.id === v.empresaId); if (e) imprimirSolicitudVacaciones(c, v, e, db.vacaciones) }}><Printer size={16} /> Solicitud</button></td></tr>
                   ))}
                 </Table>
               )}
