@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { Download, Printer } from 'lucide-react'
 import { useStore } from '../store/Store'
 import { Badge, PageHeader, Select, Table, Input } from '../components/ui'
-import { saldoVacaciones } from '../components/Vacaciones'
+import { kardexVacaciones, movimientosVacaciones } from '../lib/vacaciones'
+import { diaRegreso } from '../lib/solicitudVacaciones'
 import { porcentajeExpediente } from '../components/Documentos'
 import { antiguedadTexto, descargarCSV, estadoContrato, fmtFecha, fmtMoney, hoy, nombreCompleto, parseISO } from '../lib/utils'
 import type { Colaborador } from '../types'
@@ -45,8 +46,24 @@ export default function Reportes() {
         filas: activos.filter((c) => c.fechaNacimiento && parseISO(c.fechaNacimiento).getMonth() === mes).sort((a, b) => a.fechaNacimiento.slice(8).localeCompare(b.fechaNacimiento.slice(8))).map((c) => ({ ...base(c), Fecha: fmtFecha(c.fechaNacimiento).slice(0, 6), Departamento: c.departamento })) },
       { id: 'contratos', titulo: 'Contratos por vencer', desc: 'Contratos vencidos o que vencen en los próximos 30 días',
         filas: enAlcance(db.contratos).filter((k) => ['Por vencer', 'Vencido'].includes(estadoContrato(k))).map((k) => ({ Empresa: empNombre.get(k.empresaId), Colaborador: nom(k.colaboradorId), Tipo: k.tipo, Término: fmtFecha(k.fechaFin), Estado: estadoContrato(k) })) },
-      { id: 'vacaciones', titulo: 'Saldos de vacaciones', desc: 'Días que corresponden, tomados y disponibles',
-        filas: activos.map((c) => { const s = saldoVacaciones(c, db.vacaciones); return { ...base(c), 'Años': s.anios, Corresponden: s.dias, Tomados: s.usados, Disponibles: s.disponibles } }) },
+      { id: 'vacaciones', titulo: 'Saldos de vacaciones', desc: 'Por trabajador: periodo vigente, días que corresponden, tomados, por aprobar y pendientes',
+        filas: activos.map((c) => {
+          const k = kardexVacaciones(c, db.vacaciones)
+          const p = k[k.length - 1]
+          const regs = db.vacaciones.filter((v) => v.colaboradorId === c.id && v.estatus === 'Aprobada').sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))
+          return {
+            ...base(c), Puesto: c.puesto, Departamento: c.departamento, Ingreso: fmtFecha(c.fechaIngreso), 'Años cumplidos': p.anio,
+            'Periodo vigente': `${fmtFecha(p.inicio)} al ${fmtFecha(p.fin)}`, Corresponden: p.dias, Tomados: p.tomados, 'Por aprobar': p.porAprobar,
+            'Días pendientes': p.saldo, Anticipados: p.saldo < 0 ? -p.saldo : 0,
+            'Últimas vacaciones': regs[0] ? `${fmtFecha(regs[0].fechaInicio)} al ${fmtFecha(regs[0].fechaFin)}` : '—',
+          }
+        }) },
+      { id: 'vacaciones_mov', titulo: 'Movimientos de vacaciones', desc: 'Todas las solicitudes y vacaciones registradas en el rango de fechas, con saldo',
+        filas: enAlcance(db.vacaciones).filter((v) => v.fechaInicio >= desde && v.fechaInicio <= hasta).sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio)).map((v) => {
+          const c = colMap.get(v.colaboradorId)
+          const m = c ? movimientosVacaciones(c, db.vacaciones).find((x) => x.v.id === v.id) : undefined
+          return { Empresa: empNombre.get(v.empresaId), Colaborador: nom(v.colaboradorId), Del: fmtFecha(v.fechaInicio), Al: fmtFecha(v.fechaFin), Regreso: fmtFecha(diaRegreso(v.fechaFin)), Días: v.dias, 'Saldo antes': m ? m.saldoAntes : '—', 'Saldo después': m ? m.saldoDespues : '—', Solicitada: fmtFecha(v.fechaSolicitud), Estatus: v.estatus }
+        }) },
       { id: 'incidencias', titulo: 'Incidencias', desc: 'Incidencias registradas en el rango de fechas',
         filas: enAlcance(db.incidencias).filter((i) => i.fecha >= desde && i.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((i) => ({ Empresa: empNombre.get(i.empresaId), Fecha: fmtFecha(i.fecha), Colaborador: nom(i.colaboradorId), Tipo: i.tipo, Cantidad: i.cantidad, Estatus: i.estatus })) },
       { id: 'expedientes', titulo: 'Expedientes incompletos', desc: 'Colaboradores con documentación pendiente',
@@ -59,7 +76,7 @@ export default function Reportes() {
 
   const r = reportes.find((x) => x.id === id)!
   const cols = r.filas.length ? Object.keys(r.filas[0]).filter((k) => alcance === 'todas' || k !== 'Empresa') : []
-  const usaFechas = ['altas', 'incidencias', 'nomina'].includes(id)
+  const usaFechas = ['altas', 'incidencias', 'nomina', 'vacaciones_mov'].includes(id)
 
   return (
     <>

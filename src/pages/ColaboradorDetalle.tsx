@@ -9,13 +9,12 @@ import { Avatar, Badge, DatoFila, Empty, Seccion, Table, Tabs, confirmar } from 
 import { ColaboradorForm } from '../components/ColaboradorForm'
 import { ExpedienteColaborador, ListaDocumentos, SubirDocumento, porcentajeExpediente } from '../components/Documentos'
 import { ContratoForm, imprimirContrato } from '../components/Contratos'
-import { VacacionForm, saldoVacaciones } from '../components/Vacaciones'
+import { KardexVacaciones, VacacionForm } from '../components/Vacaciones'
 import { IncidenciaForm, cantidadTexto } from '../components/Incidencias'
 import { ConstanciaForm } from '../components/Constancias'
 import { SubirExpediente } from '../components/ExpedienteZip'
 import { detalleConstancia, reimprimir } from './Constancias'
 import { imprimirRecibos } from './Nomina'
-import { imprimirSolicitudVacaciones } from '../lib/solicitudVacaciones'
 import PrestamosPanel from './Prestamos'
 import { antiguedadTexto, estadoContrato, fmtFecha, fmtMoney, hoy, nombreCompleto } from '../lib/utils'
 
@@ -38,7 +37,6 @@ export default function ColaboradorDetalle() {
   const incs = db.incidencias.filter((i) => i.colaboradorId === c.id)
   const recibos = db.nominas.flatMap((n) => n.recibos.filter((r) => r.colaboradorId === c.id).map((r) => ({ n, r })))
   const eventos = db.eventos.filter((e) => e.colaboradorId === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha))
-  const saldo = saldoVacaciones(c, db.vacaciones)
 
   const darDeBaja = () => {
     const motivo = window.prompt('Motivo de la baja (ej. Renuncia voluntaria):', 'Renuncia voluntaria')
@@ -191,25 +189,7 @@ export default function ColaboradorDetalle() {
           </Seccion>
         )}
 
-        {tab === 'vacaciones' && (
-          <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {[['Años cumplidos', saldo.anios], ['Días que corresponden', saldo.dias], ['Días tomados', saldo.usados], ['Días disponibles', saldo.disponibles]].map(([l, v]) => (
-                <div key={l} className="card border-b-4 border-b-accent-500 p-4"><div className="text-3xl font-extrabold text-primary-700">{v}</div><div className="text-sm text-slate-600">{l}</div></div>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">Periodo vigente: {fmtFecha(saldo.inicio)} – {fmtFecha(saldo.fin)} (según Ley Federal del Trabajo, reforma 2023).</p>
-            <Seccion titulo="Solicitudes de vacaciones" icon={CalendarDays} acciones={btnSeccion('Nueva solicitud', () => setModal('vac'))}>
-              {vacs.length === 0 ? <Empty title="Sin solicitudes de vacaciones" /> : (
-                <Table head={<><th className="th">Periodo</th><th className="th">Días</th><th className="th">Solicitada</th><th className="th">Estatus</th><th className="th" /></>}>
-                  {vacs.sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio)).map((v) => (
-                    <tr key={v.id}><td className="td">{fmtFecha(v.fechaInicio)} – {fmtFecha(v.fechaFin)}</td><td className="td">{v.dias}</td><td className="td text-slate-600">{fmtFecha(v.fechaSolicitud)}</td><td className="td"><Badge>{v.estatus}</Badge></td><td className="td text-right"><button className="btn-ghost" onClick={() => { const e = db.empresas.find((x) => x.id === v.empresaId); if (e) imprimirSolicitudVacaciones(c, v, e, db.vacaciones) }}><Printer size={16} /> Solicitud</button></td></tr>
-                  ))}
-                </Table>
-              )}
-            </Seccion>
-          </>
-        )}
+        {tab === 'vacaciones' && <KardexVacaciones c={c} onNueva={() => setModal('vac')} />}
 
         {tab === 'incidencias' && (
           <Seccion titulo="Incidencias" icon={AlertTriangle} acciones={btnSeccion('Registrar', () => setModal('inc'))}>
